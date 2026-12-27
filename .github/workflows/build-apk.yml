@@ -84,6 +84,49 @@ jobs:
 
           echo "Temporary debug keystore is ready for the debug build."
 
+      - name: Restore Firebase configuration
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+
+          if [[ -s "app/google-services.json" ]]; then
+            echo "Existing app/google-services.json detected."
+          elif [[ -n "${GOOGLE_SERVICES_JSON:-}" ]]; then
+            mkdir -p app
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          else
+            echo "::error::Missing app/google-services.json. Add the contents of your project's app/google-services.json as a GitHub Actions secret named GOOGLE_SERVICES_JSON (Settings -> Secrets and variables -> Actions), or include app/google-services.json in the repository so Google Services can generate R.string.default_web_client_id."
+            exit 1
+          fi
+
+          if [[ ! -s "app/google-services.json" ]]; then
+            echo "::error::app/google-services.json is empty."
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json, sys
+          try:
+              with open("app/google-services.json", "r", encoding="utf-8") as f:
+                  data = json.load(f)
+          except Exception as exc:
+              print(f"::error::app/google-services.json is not valid JSON: {exc}")
+              sys.exit(1)
+          clients = data.get("client") or []
+          has_web_oauth = any(
+              oauth.get("client_type") == 3
+              for client in clients
+              for oauth in (client.get("oauth_client") or [])
+          )
+          if not has_web_oauth:
+              print("::error::app/google-services.json is missing a client_type 3 OAuth entry required to generate default_web_client_id.")
+              sys.exit(1)
+          print("Validated app/google-services.json structure.")
+          PY
+
       - name: Build debug APK
         shell: bash
         run: gradle :app:assembleDebug --stacktrace --no-daemon

@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, preferred loadout, and lifetime combat statistics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Player display callsign shown in lobbies and AR HUD (2-20 chars)."
+        },
+        "avatarColor": {
+          "type": "string",
+          "enum": ["CYAN", "MAGENTA", "VOLT", "VIOLET"],
+          "description": "Selected neon visor accent color."
+        },
+        "preferredWeapon": {
+          "type": "string",
+          "enum": ["PULSE", "PRISM", "RAIL"],
+          "description": "Default weapon loadout."
+        },
+        "totalKills": {
+          "type": "integer",
+          "description": "Lifetime eliminations."
+        },
+        "totalDeaths": {
+          "type": "integer",
+          "description": "Lifetime deaths."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total completed matches."
+        },
+        "matchesWon": {
+          "type": "integer",
+          "description": "Total victorious matches."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Cumulative experience points."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest single-match score."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Longest elimination streak."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "avatarColor",
+        "preferredWeapon",
+        "totalKills",
+        "totalDeaths",
+        "matchesPlayed",
+        "matchesWon",
+        "xp",
+        "bestScore",
+        "bestStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchHistoryEntry": {
+      "title": "MatchHistoryEntry",
+      "description": "Immutable record of a completed match for a player.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "Room code or SOLO for practice range."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["SKIRMISH", "FFA", "BLITZ", "SOLO_RANGE"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "kills": {
+          "type": "integer"
+        },
+        "deaths": {
+          "type": "integer"
+        },
+        "accuracyPct": {
+          "type": "integer"
+        },
+        "bestStreak": {
+          "type": "integer"
+        },
+        "result": {
+          "type": "string",
+          "enum": ["VICTORY", "DEFEAT", "DRAW", "COMPLETE"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "roomCode",
+        "mode",
+        "score",
+        "kills",
+        "deaths",
+        "accuracyPct",
+        "bestStreak",
+        "result",
+        "createdAt"
+      ]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Multiplayer AR combat room metadata, membership, and team scores.",
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string",
+          "description": "UID of the room creator."
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Uppercase alphanumeric invite code (4-8 chars)."
+        },
+        "roomName": {
+          "type": "string",
+          "description": "Display name of the match room (2-32 chars)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["SKIRMISH", "FFA", "BLITZ"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "active", "finished"]
+        },
+        "maxPlayers": {
+          "type": "integer"
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1-6) of active member UIDs."
+        },
+        "teamCyanScore": {
+          "type": "integer"
+        },
+        "teamSolarScore": {
+          "type": "integer"
+        },
+        "winnerId": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "hostId",
+        "roomCode",
+        "roomName",
+        "mode",
+        "status",
+        "maxPlayers",
+        "durationSec",
+        "memberUids",
+        "teamCyanScore",
+        "teamSolarScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Real-time player pose, health, weapon, and combat stats inside a room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "callsign": { "type": "string" },
+        "team": { "type": "string", "enum": ["CYAN", "SOLAR"] },
+        "weapon": { "type": "string", "enum": ["PULSE", "PRISM", "RAIL"] },
+        "avatarColor": { "type": "string", "enum": ["CYAN", "MAGENTA", "VOLT", "VIOLET"] },
+        "ready": { "type": "boolean" },
+        "alive": { "type": "boolean" },
+        "hp": { "type": "integer" },
+        "shield": { "type": "integer" },
+        "score": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "deaths": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "posZ": { "type": "number" },
+        "yawDeg": { "type": "number" },
+        "pitchDeg": { "type": "number" },
+        "lastShotMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "roomId",
+        "callsign",
+        "team",
+        "weapon",
+        "avatarColor",
+        "ready",
+        "alive",
+        "hp",
+        "shield",
+        "score",
+        "kills",
+        "deaths",
+        "streak",
+        "posX",
+        "posY",
+        "posZ",
+        "yawDeg",
+        "pitchDeg",
+        "lastShotMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CombatEvent": {
+      "title": "CombatEvent",
+      "description": "Append-only real-time laser fire, hit, elimination, shield, or respawn event.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "targetId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "type": { "type": "string", "enum": ["SHOT", "HIT", "ELIM", "RESPAWN", "SHIELD"] },
+        "weapon": { "type": "string", "enum": ["PULSE", "PRISM", "RAIL"] },
+        "damage": { "type": "integer" },
+        "originX": { "type": "number" },
+        "originY": { "type": "number" },
+        "originZ": { "type": "number" },
+        "dirX": { "type": "number" },
+        "dirY": { "type": "number" },
+        "dirZ": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "senderId",
+        "roomId",
+        "type",
+        "weapon",
+        "damage",
+        "originX",
+        "originY",
+        "originZ",
+        "dirX",
+        "dirY",
+        "dirZ",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated player profile and stats."
+    },
+    "/users/{userId}/matchHistory/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchHistoryEntry" },
+      "description": "Owner-isolated personal match history records."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Multiplayer AR combat rooms."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Real-time player pose and stats within a room."
+    },
+    "/rooms/{roomId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/CombatEvent" },
+      "description": "Append-only real-time laser combat event stream."
+    }
+  }
+}

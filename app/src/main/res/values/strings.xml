@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Camera Shooter</string>
+    <string name="tagline">AUGMENTED REALITY COMBAT</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="solo_range">SOLO AR RANGE</string>
+    <string name="create_squad">CREATE ROOM</string>
+    <string name="join_code">JOIN CODE</string>
+    <string name="nav_play">Arena</string>
+    <string name="nav_armory">Armory</string>
+    <string name="nav_profile">Profile</string>
+    <string name="deploy_match">DEPLOY MATCH</string>
+    <string name="ready_up">READY UP</string>
+    <string name="standing_by">READY</string>
+    <string name="leave_room">LEAVE</string>
+    <string name="camera_permission_title">Enable AR Camera</string>
+    <string name="camera_permission_desc">Grant camera access for live ARCore spatial tracking and real-world laser combat.</string>
+    <string name="grant_camera">GRANT ACCESS</string>
+    <string name="continue_sim">PLAY TACTICAL MODE</string>
+    <string name="fire_label">FIRE</string>
+    <string name="reload_label">RELOAD</string>
+    <string name="shield_label">SHIELD</string>
+    <string name="sign_out">SIGN OUT</string>
+    <string name="save_profile">SAVE LOADOUT</string>
+</resources>

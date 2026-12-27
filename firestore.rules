@@ -1,0 +1,364 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidWeapon(w) {
+      return w in ['PULSE', 'PRISM', 'RAIL'];
+    }
+
+    function isValidAvatarColor(c) {
+      return c in ['CYAN', 'MAGENTA', 'VOLT', 'VIOLET'];
+    }
+
+    function isValidMode(m) {
+      return m in ['SKIRMISH', 'FFA', 'BLITZ'];
+    }
+
+    function isRoomMember(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+    }
+
+    function isRoomHost(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+             get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid;
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 20 &&
+             isValidAvatarColor(data.avatarColor) &&
+             isValidWeapon(data.preferredWeapon) &&
+             data.totalKills is int && data.totalKills >= 0 && data.totalKills <= 1000000 &&
+             data.totalDeaths is int && data.totalDeaths >= 0 && data.totalDeaths <= 1000000 &&
+             data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 1000000 &&
+             data.matchesWon is int && data.matchesWon >= 0 && data.matchesWon <= 1000000 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 1000000 &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMatchHistoryEntry(data) {
+      return data.roomCode is string && data.roomCode.size() >= 2 && data.roomCode.size() <= 10 &&
+             data.mode in ['SKIRMISH', 'FFA', 'BLITZ', 'SOLO_RANGE'] &&
+             data.score is int && data.score >= 0 && data.score <= 1000000 &&
+             data.kills is int && data.kills >= 0 && data.kills <= 1000 &&
+             data.deaths is int && data.deaths >= 0 && data.deaths <= 1000 &&
+             data.accuracyPct is int && data.accuracyPct >= 0 && data.accuracyPct <= 100 &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 1000 &&
+             data.result in ['VICTORY', 'DEFEAT', 'DRAW', 'COMPLETE'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidRoom(data) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 8 &&
+             data.roomCode.matches('^[A-Z0-9]+$') &&
+             data.roomName is string && data.roomName.size() >= 2 && data.roomName.size() <= 32 &&
+             isValidMode(data.mode) &&
+             data.status in ['waiting', 'active', 'finished'] &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 6 &&
+             data.durationSec is int && data.durationSec >= 60 && data.durationSec <= 300 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 6 &&
+             data.memberUids.size() <= data.maxPlayers &&
+             data.memberUids[0] is string &&
+             data.teamCyanScore is int && data.teamCyanScore >= 0 && data.teamCyanScore <= 100000 &&
+             data.teamSolarScore is int && data.teamSolarScore >= 0 && data.teamSolarScore <= 100000 &&
+             (!('winnerId' in data) || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             (!('startedAt' in data) || isValidTimestamp(data.startedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomPlayer(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.roomId is string && isValidId(data.roomId) &&
+             data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 20 &&
+             data.team in ['CYAN', 'SOLAR'] &&
+             isValidWeapon(data.weapon) &&
+             isValidAvatarColor(data.avatarColor) &&
+             data.ready is bool &&
+             data.alive is bool &&
+             data.hp is int && data.hp >= 0 && data.hp <= 100 &&
+             data.shield is int && data.shield >= 0 && data.shield <= 100 &&
+             data.score is int && data.score >= 0 && data.score <= 100000 &&
+             data.kills is int && data.kills >= 0 && data.kills <= 1000 &&
+             data.deaths is int && data.deaths >= 0 && data.deaths <= 1000 &&
+             data.streak is int && data.streak >= 0 && data.streak <= 1000 &&
+             data.posX is number && data.posX >= -100 && data.posX <= 100 &&
+             data.posY is number && data.posY >= -100 && data.posY <= 100 &&
+             data.posZ is number && data.posZ >= -100 && data.posZ <= 100 &&
+             data.yawDeg is number && data.yawDeg >= -360 && data.yawDeg <= 360 &&
+             data.pitchDeg is number && data.pitchDeg >= -180 && data.pitchDeg <= 180 &&
+             data.lastShotMs is int && data.lastShotMs >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCombatEvent(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+             data.roomId is string && isValidId(data.roomId) &&
+             data.type in ['SHOT', 'HIT', 'ELIM', 'RESPAWN', 'SHIELD'] &&
+             isValidWeapon(data.weapon) &&
+             data.damage is int && data.damage >= 0 && data.damage <= 150 &&
+             data.originX is number && data.originX >= -100 && data.originX <= 100 &&
+             data.originY is number && data.originY >= -100 && data.originY <= 100 &&
+             data.originZ is number && data.originZ >= -100 && data.originZ <= 100 &&
+             data.dirX is number && data.dirX >= -2 && data.dirX <= 2 &&
+             data.dirY is number && data.dirY >= -2 && data.dirY <= 2 &&
+             data.dirZ is number && data.dirZ >= -2 && data.dirZ <= 2 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'avatarColor', 'preferredWeapon',
+                         'totalKills', 'totalDeaths', 'matchesPlayed', 'matchesWon',
+                         'xp', 'bestScore', 'bestStreak', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'avatarColor', 'preferredWeapon',
+                         'totalKills', 'totalDeaths', 'matchesPlayed', 'matchesWon',
+                         'xp', 'bestScore', 'bestStreak', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'callsign', 'avatarColor', 'preferredWeapon', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalKills', 'totalDeaths', 'matchesPlayed', 'matchesWon',
+                           'xp', 'bestScore', 'bestStreak', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Subcollection: /users/{userId}/matchHistory/{matchId} ---
+      match /matchHistory/{matchId} {
+        allow get: if isOwner(userId) && isValidId(matchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(matchId) &&
+                         incoming().keys().hasAll([
+                           'roomCode', 'mode', 'score', 'kills', 'deaths',
+                           'accuracyPct', 'bestStreak', 'result', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomCode', 'mode', 'score', 'kills', 'deaths',
+                           'accuracyPct', 'bestStreak', 'result', 'createdAt'
+                         ]) &&
+                         isValidMatchHistoryEntry(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(matchId);
+      }
+    }
+
+    // --- Collection: /rooms/{roomId} ---
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && (
+        resource.data.status == 'waiting' ||
+        request.auth.uid in resource.data.memberUids
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().status == 'waiting' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().teamCyanScore == 0 &&
+                       incoming().teamSolarScore == 0 &&
+                       incoming().keys().hasAll([
+                         'hostId', 'roomCode', 'roomName', 'mode', 'status',
+                         'maxPlayers', 'durationSec', 'memberUids',
+                         'teamCyanScore', 'teamSolarScore', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'hostId', 'roomCode', 'roomName', 'mode', 'status',
+                         'maxPlayers', 'durationSec', 'memberUids',
+                         'teamCyanScore', 'teamSolarScore', 'winnerId',
+                         'startedAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       existing().status != 'finished' &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().roomName == existing().roomName &&
+                       incoming().mode == existing().mode &&
+                       incoming().maxPlayers == existing().maxPlayers &&
+                       incoming().durationSec == existing().durationSec &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Join waiting room
+                         (
+                           existing().status == 'waiting' &&
+                           !(request.auth.uid in existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         ) ||
+                         // Action: Leave room
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         ) ||
+                         // Action: Host starts or finishes match
+                         (
+                           request.auth.uid == existing().hostId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'startedAt', 'winnerId',
+                             'teamCyanScore', 'teamSolarScore', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action: Active member syncs team scores
+                         (
+                           existing().status == 'active' &&
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'teamCyanScore', 'teamSolarScore', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      // --- Subcollection: /rooms/{roomId}/players/{playerId} ---
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(playerId) && (
+          playerId == request.auth.uid || isRoomMember(roomId)
+        );
+        allow list: if isSignedIn() && isValidId(roomId) && isRoomMember(roomId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerId) &&
+                         playerId == request.auth.uid &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().roomId == roomId &&
+                         incoming().keys().hasAll([
+                           'userId', 'roomId', 'callsign', 'team', 'weapon', 'avatarColor',
+                           'ready', 'alive', 'hp', 'shield', 'score', 'kills', 'deaths', 'streak',
+                           'posX', 'posY', 'posZ', 'yawDeg', 'pitchDeg', 'lastShotMs',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'roomId', 'callsign', 'team', 'weapon', 'avatarColor',
+                           'ready', 'alive', 'hp', 'shield', 'score', 'kills', 'deaths', 'streak',
+                           'posX', 'posY', 'posZ', 'yawDeg', 'pitchDeg', 'lastShotMs',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRoomPlayer(incoming()) &&
+                         isRoomMember(roomId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerId) &&
+                         isValidRoomPlayer(incoming()) &&
+                         playerId == request.auth.uid &&
+                         incoming().userId == existing().userId &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isRoomMember(roomId) &&
+                         (
+                           // Action: Lobby loadout & ready toggle
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'callsign', 'team', 'weapon', 'avatarColor', 'ready', 'updatedAt'
+                           ]) ||
+                           // Action: Combat telemetry & pose sync
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'alive', 'hp', 'shield', 'score', 'kills', 'deaths', 'streak',
+                             'posX', 'posY', 'posZ', 'yawDeg', 'pitchDeg', 'lastShotMs', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(playerId) && (
+          playerId == request.auth.uid || isRoomHost(roomId)
+        );
+      }
+
+      // --- Subcollection: /rooms/{roomId}/events/{eventId} ---
+      match /events/{eventId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(eventId) && isRoomMember(roomId);
+        allow list: if isSignedIn() && isValidId(roomId) && isRoomMember(roomId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(eventId) &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().roomId == roomId &&
+                         incoming().keys().hasAll([
+                           'senderId', 'roomId', 'type', 'weapon', 'damage',
+                           'originX', 'originY', 'originZ', 'dirX', 'dirY', 'dirZ',
+                           'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'senderId', 'targetId', 'roomId', 'type', 'weapon', 'damage',
+                           'originX', 'originY', 'originZ', 'dirX', 'dirY', 'dirZ',
+                           'createdAt'
+                         ]) &&
+                         isValidCombatEvent(incoming()) &&
+                         isRoomMember(roomId);
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(eventId) && isRoomHost(roomId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Camera Shooter",
+  "description": "Real-time multiplayer augmented reality laser combat game powered by ARCore and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
